@@ -9,7 +9,9 @@
 */
 
 #include "PluginProcessor.h"
-#include "PluginEditor.h"
+#if ! SMARTPEDAL_HEADLESS // the plugin without its editor
+ #include "PluginEditor.h"
+#endif
 
 //==============================================================================
 SmartPedalAudioProcessor::SmartPedalAudioProcessor()
@@ -31,6 +33,10 @@ SmartPedalAudioProcessor::SmartPedalAudioProcessor()
 {
     driveParam = treeState.getRawParameterValue (GAIN_ID);
     masterParam = treeState.getRawParameterValue (MASTER_ID);
+
+   #if SMARTPEDAL_BUNDLED_MODELS
+    loadModel ("bluesJR_clean.json", getBundledModel ("bluesJR_clean.json"));
+   #endif
 }
 
 SmartPedalAudioProcessor::~SmartPedalAudioProcessor()
@@ -205,12 +211,20 @@ void SmartPedalAudioProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuf
 //==============================================================================
 bool SmartPedalAudioProcessor::hasEditor() const
 {
-    return true; // (change this to false if you choose to not supply an editor)
+   #if SMARTPEDAL_HEADLESS
+    return false;
+   #else
+    return true;
+   #endif
 }
 
 AudioProcessorEditor* SmartPedalAudioProcessor::createEditor()
 {
+   #if SMARTPEDAL_HEADLESS
+    return nullptr;
+   #else
     return new SmartPedalAudioProcessorEditor (*this);
+   #endif
 }
 
 //==============================================================================
@@ -226,6 +240,18 @@ void SmartPedalAudioProcessor::getStateInformation (MemoryBlock& destData)
     xml->setAttribute("folder", folder.getFullPathName().toStdString());
     xml->setAttribute("saved_model", saved_model.getFullPathName().toStdString());
     xml->setAttribute("current_model_index", current_model_index);
+
+    // The file may be gone when the session is opened again, or be on another computer
+    if (model_json.isNotEmpty() && getBundledModel (saved_model.getFileName()) != model_json)
+    {
+        if (model_data.isEmpty())
+        {
+            MemoryOutputStream compressed;
+            GZIPCompressorOutputStream (compressed).write (model_json.toRawUTF8(), model_json.getNumBytesAsUTF8());
+            model_data = Base64::toBase64 (compressed.getData(), compressed.getDataSize());
+        }
+        xml->setAttribute ("model_data", model_data);
+    }
     copyXmlToBinary (*xml, destData);
 
 }
@@ -241,44 +267,114 @@ void SmartPedalAudioProcessor::setStateInformation (const void* data, int sizeIn
     {
         if (xmlState->hasTagName (treeState.state.getType()))
         {
+            const auto data = xmlState->getStringAttribute ("model_data");
+            xmlState->removeAttribute ("model_data");
+
+            // A value that is no number would stay in the filters: such a parameter gets its default
+            for (auto* parameter = xmlState->getFirstChildElement(); parameter != nullptr;)
+            {
+                auto* next = parameter->getNextElement();
+                if (! std::isfinite ((float) parameter->getDoubleAttribute ("value")))
+                    xmlState->removeChildElement (parameter, true);
+                parameter = next;
+            }
             treeState.replaceState (juce::ValueTree::fromXml (*xmlState));
             fw_state = xmlState->getBoolAttribute ("fw_state");
-            saved_model = xmlState->getStringAttribute("saved_model");
             current_model_index = xmlState->getIntAttribute("current_model_index");
-            File temp = xmlState->getStringAttribute("folder");
-            folder = temp;
+            if (const auto path = xmlState->getStringAttribute("folder"); File::isAbsolutePath (path) && File (path).isDirectory())
+                folder = path;
+            loadSavedModel (xmlState->getStringAttribute ("saved_model"), data);
+
+           #if ! SMARTPEDAL_HEADLESS
             if (auto* editor = dynamic_cast<SmartPedalAudioProcessorEditor*> (getActiveEditor()))
                 editor->resetImages();
             if (auto* editor = dynamic_cast<SmartPedalAudioProcessorEditor*> (getActiveEditor()))
                 editor->loadFromFolder();
-
+           #endif
         }
     }
 }
 
 
-void SmartPedalAudioProcessor::loadConfig(File configFile)
+bool SmartPedalAudioProcessor::loadConfig(File configFile)
 {
-    this->suspendProcessing(true);
-    WaveNetLoader loader(configFile);
-    int numChannels = loader.numChannels;
-    int inputChannels = loader.inputChannels;
-    if (inputChannels > 1) {
-        conditioned = true;
-    } else {
-        conditioned = false;
+    if (! loadModel(configFile.getFileName(), configFile.loadFileAsString()))
+        return false;
+
+    saved_model = configFile;
+    return true;
+}
+
+bool SmartPedalAudioProcessor::loadModel(const String& fileName, const String& json)
+{
+    if (json == model_json && json.isNotEmpty())
+    {
+        saved_model = folder.getChildFile (fileName);
+        return true;
     }
-    int outputChannels = loader.outputChannels;
-    int filterWidth = loader.filterWidth;
-    std::vector<int> dilations = loader.dilations;
-    std::string activation = loader.activation;
-    waveNet.setParams(inputChannels, outputChannels, numChannels, filterWidth, activation,
-        dilations);
-    loader.loadVariables(waveNet);
+
+    // Everything that takes time happens in a new network, while the old one may still be playing
+    WaveNetLoader loader(json);
+    if (! loader.isValid())
+        return false;
+
+    WaveNet newWaveNet(1, 1, 1, 1, "linear", { 1 });
+    newWaveNet.prepareToPlay(getBlockSize());
+    newWaveNet.setParams(loader.inputChannels, loader.outputChannels, loader.numChannels, loader.filterWidth, loader.activation,
+        loader.dilations);
+    loader.loadVariables(newWaveNet);
+
+    this->suspendProcessing(true);
+    std::swap(waveNet, newWaveNet);
+    conditioned = loader.inputChannels > 1;
     this->suspendProcessing(false);
+
+    saved_model = folder.getChildFile (fileName);
+    model_json = json;
+    model_data.clear();
+    return true;
+}
+
+String SmartPedalAudioProcessor::getBundledModel(const String& fileName)
+{
+   #if SMARTPEDAL_BUNDLED_MODELS
+    if (fileName == "bluesJR_clean.json")   return String::fromUTF8 (BinaryData::bluesJR_clean_json, BinaryData::bluesJR_clean_jsonSize);
+    if (fileName == "bluesJr_fullD2.json")  return String::fromUTF8 (BinaryData::bluesJr_fullD2_json, BinaryData::bluesJr_fullD2_jsonSize);
+    if (fileName == "ts9_fullD.json")       return String::fromUTF8 (BinaryData::ts9_fullD_json, BinaryData::ts9_fullD_jsonSize);
+   #endif
+    return {};
 }
 
 
+void SmartPedalAudioProcessor::loadSavedModel (const String& path, const String& data)
+{
+    // Of a path from any system
+    auto fileName = path.substring (path.lastIndexOfAnyOf ("/\\") + 1).trimCharactersAtStart ("~.");
+    if (! fileName.endsWithIgnoreCase (".json"))
+        fileName = "Model.json";
+
+    if (data.isNotEmpty())
+    {
+        MemoryOutputStream compressed;
+        if (Base64::convertFromBase64 (compressed, data))
+        {
+            MemoryInputStream input (compressed.getData(), compressed.getDataSize(), false);
+            GZIPDecompressorInputStream decompressed (&input, false);
+            MemoryBlock json;
+            decompressed.readIntoMemoryBlock (json, 1 << 24);
+            if (loadModel (fileName, json.toString()))
+                return;
+        }
+    }
+
+    if (File::isAbsolutePath (path) && File (path).existsAsFile() && loadConfig (path))
+        return;
+
+   #if SMARTPEDAL_BUNDLED_MODELS
+    if (! loadModel (fileName, getBundledModel (fileName)))
+        loadModel ("bluesJR_clean.json", getBundledModel ("bluesJR_clean.json"));
+   #endif
+}
 
 //==============================================================================
 // This creates new instances of the plugin..

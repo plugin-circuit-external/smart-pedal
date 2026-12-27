@@ -29,6 +29,7 @@ private:
     Eigen::RowVectorXf bias;
     std::vector<Eigen::RowVectorXf, Eigen::aligned_allocator<Eigen::RowVectorXf> > memory;
     Eigen::RowVectorXf outVec;
+    Eigen::RowVectorXf product; // memory for a term of the sum, so that processing allocates nothing
     int pos;
     int dilation;
     size_t inputChannels;

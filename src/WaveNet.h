@@ -21,7 +21,7 @@ public:
     WaveNet(int inputChannels, int outputChannels, int convolutionChannels,
             int filterWidth, std::string activation, std::vector<int> dilations);
     void prepareToPlay (int newSamplesPerBlock);
-    void process(const float **inputData, float **outputData, int numSamples);
+    void process(const float* const* inputData, float* const* outputData, int numSamples);
     void setWeight(std::vector<float> W, int layerIdx, std::string name);
     void setParams(int newInputChannels, int newOutputChannels, int newConvChannels,
                    int newFilterWidth, std::string newActivation,
@@ -45,6 +45,6 @@ private:
     
     int idx(int ch, int i, int numSamples);
     void readDilations(var config);
-    void copyInputData(const float **inputData, int numSamples);
-    void copyOutputData(float **outputData, int numSamples);
+    void copyInputData(const float* const* inputData, int numSamples);
+    void copyOutputData(float* const* outputData, int numSamples);
 };

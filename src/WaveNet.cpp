@@ -47,7 +47,7 @@ void WaveNet::prepareToPlay(int newSamplesPerBlock)
     convStack.prepareToPlay(samplesPerBlock);
 }
 
-void WaveNet::copyInputData(const float **inputData, int numSamples)
+void WaveNet::copyInputData(const float* const* inputData, int numSamples)
 {
     float *writePtr = convData.getWritePointer(0);
     for (int ch = 0; ch < inputChannels; ++ch)
@@ -59,7 +59,7 @@ void WaveNet::copyInputData(const float **inputData, int numSamples)
     }
 }
 
-void WaveNet::copyOutputData(float **outputData, int numSamples)
+void WaveNet::copyOutputData(float* const* outputData, int numSamples)
 {
     const float *readPtr = skipData.getReadPointer(0);
     for (int ch = 0; ch < outputChannels; ++ch)
@@ -71,7 +71,7 @@ void WaveNet::copyOutputData(float **outputData, int numSamples)
     }
 }
 
-void WaveNet::process(const float **inputData, float **outputData, int numSamples) 
+void WaveNet::process(const float* const* inputData, float* const* outputData, int numSamples) 
 {
     if (numSamples > samplesPerBlock)
         prepareToPlay(numSamples);

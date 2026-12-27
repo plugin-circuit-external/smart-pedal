@@ -13,6 +13,7 @@
 Convolution::Convolution(size_t inputChannels, size_t outputChannels, int filterWidth, int dilation) :
     bias(outputChannels),
     outVec(outputChannels),
+    product(outputChannels),
     pos(0),
     dilation(dilation),
     inputChannels(inputChannels),
@@ -58,6 +59,7 @@ void Convolution::setParams(size_t newInputChannels, size_t newOutputChannels,
     filterWidth = newFilterWidth;
     dilation = newDilation;
     outVec = Eigen::RowVectorXf (outputChannels);
+    product = Eigen::RowVectorXf (outputChannels);
     resetFifo();
     resetKernel();
 }
@@ -88,7 +90,8 @@ void Convolution::processSingleSample(float* data, int i, int numSamples)
     for (auto it = kernel.begin(); it != kernel.end(); it++) 
     {
         int readPos = mod((pos - j * dilation), getFilterOrder()); 
-        outVec = outVec + *(fifo+readPos) * (*it);  
+        product.noalias() = *(fifo+readPos) * (*it);
+        outVec += product;
         j += 1; 
     }
     outVec = outVec + bias;  

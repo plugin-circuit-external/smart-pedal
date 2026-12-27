@@ -63,7 +63,12 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     // Files and configuration
-    void loadConfig(File configFile);
+    /** Both return false and change nothing if it isn't a model for this plugin. */
+    bool loadConfig(File configFile);
+    bool loadModel(const String& fileName, const String& json);
+
+    /** Contents of a model that comes with the plugin, or nothing. */
+    static String getBundledModel(const String& fileName);
 
     // Pedal/amp states
     int fw_state = 1;       // 0 = off, 1 = on
@@ -80,6 +85,7 @@ public:
     AudioProcessorValueTreeState treeState;
 
     bool conditioned = false;
+    String model_json; // the file of the model that is loaded, empty without one
 
 
 private:
@@ -91,7 +97,10 @@ private:
     float previousMasterValue = 0.5;
     float steppedValue1 = 0.0;
 
+    void loadSavedModel (const String& path, const String& data);
+
     WaveNet waveNet;
+    String model_data; // model_json as the state has it, made when it is needed
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SmartPedalAudioProcessor)

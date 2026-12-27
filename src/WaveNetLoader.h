@@ -20,7 +20,9 @@
 class WaveNetLoader
 {
 public:
-    WaveNetLoader(File configFile);
+    WaveNetLoader(const String& json);
+    /** False if this isn't a model that WaveNet can play: files come from anywhere. */
+    bool isValid() const;
     int numChannels;
     int inputChannels;
     int outputChannels;

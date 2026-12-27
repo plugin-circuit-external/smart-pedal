@@ -1,0 +1,28 @@
+title = "SmartPedal"
+description = "Plays neural network models of guitar pedals and amplifiers"
+authors = ["Keith Bloemer (GuitarML)"]
+license = "Apache-2.0"
+
+[upstream]
+repository = "https://github.com/GuitarML/SmartGuitarPedal"
+commit = "1182756365616a9a39f543eb3ab9c77f47c18c13"
+changes = "Built for WebAssembly, with the editor as a separate web module. A session keeps its model, damaged models are refused, and the drawing of the knobs is written anew."
+
+[[component]]
+name = "WaveNetVA"
+license = "Apache-2.0"
+url = "https://github.com/damskaggep/WaveNetVA"
+copyright = ["Eero-Pekka Damskägg"]
+note = "the neural network's code, in src: Activations, Convolution, ConvolutionLayer, ConvolutionStack, WaveNet and WaveNetLoader"
+paths = ["src/WaveNet.cpp"]
+notice = ["LICENSE"]
+
+[[component]]
+name = "SmartPedal's pictures"
+kind = "artwork"
+license = "Apache-2.0"
+url = "https://github.com/GuitarML/SmartGuitarPedal"
+copyright = ["GuitarML, graphics by Stefan Schmidt"]
+note = "the pedal, knobs and foot switch, published by the author as part of the plugin"
+paths = ["resources"]
+notice = ["LICENSE"]

@@ -42,6 +42,7 @@ private:
     TextButton loadButton;
     virtual void buttonClicked(Button* button) override;
     void loadButtonClicked();
+    Array<File> findModels() const;
 
     //Image background = ImageCache::getFromMemory(BinaryData::smart_pedal_jpg, BinaryData::smart_pedal_jpgSize);
     // LookandFeels and Graphics

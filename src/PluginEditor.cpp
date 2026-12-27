@@ -10,6 +10,9 @@
 
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#if SMARTPEDAL_WEB
+ #include "model_files.h"
+#endif
 
 //==============================================================================
 SmartPedalAudioProcessorEditor::SmartPedalAudioProcessorEditor (SmartPedalAudioProcessor& p)
@@ -146,6 +149,21 @@ void SmartPedalAudioProcessorEditor::resized()
 
 void SmartPedalAudioProcessorEditor::loadButtonClicked()
 {
+   #if SMARTPEDAL_WEB
+    // The page asks for files, not for folders, and gives copies of them
+    myChooser = std::make_unique<FileChooser> ("Select models", processor.folder, "*.json");
+    myChooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
+                            [this] (const FileChooser& chooser)
+    {
+        const auto added = model_files::add (chooser.getResults(), processor.folder, [] (const String& json) { return WaveNetLoader (json).isValid(); });
+        if (added.existsAsFile())
+        {
+            processor.loadConfig (added);
+            loadFromFolder();
+            repaint();
+        }
+    });
+   #else
     myChooser = std::make_unique<FileChooser> ("Select a folder to load models from",
                                                processor.folder,
                                                "*.json");
@@ -154,60 +172,50 @@ void SmartPedalAudioProcessorEditor::loadButtonClicked()
  
     myChooser->launchAsync (folderChooserFlags, [this] (const FileChooser& chooser)                
     {
-        if (!chooser.getResult().exists()) {
-                return;
-        }
-        Array<File> files;
-        if (chooser.getResult().existsAsFile()) { // If a file is selected
-            processor.saved_model = chooser.getResult();
-            files = chooser.getResult().getParentDirectory().findChildFiles(2, false, "*.json");
-            processor.folder = chooser.getResult().getParentDirectory();
-        } else if (chooser.getResult().isDirectory()){ // Else folder is selected
-            files = chooser.getResult().findChildFiles(2, false, "*.json");
-            processor.folder = chooser.getResult();
-        }
-        
-        processor.jsonFiles.clear();
+        const auto result = chooser.getResult();
+        if (!result.exists())
+            return;
 
-        modelSelect.clear();
+        processor.folder = result.isDirectory() ? result : result.getParentDirectory();
+        if (result.existsAsFile())
+            processor.loadConfig(result);
+        else if (const auto files = findModels(); ! files.isEmpty())
+            processor.loadConfig(files[0]);
 
-        if (files.size() > 0) {
-            for (auto file : files) {
-                modelSelect.addItem(file.getFileNameWithoutExtension(), processor.jsonFiles.size() + 1);
-                processor.jsonFiles.push_back(file);
-                processor.num_models += 1;
-            }
-            if (chooser.getResult().existsAsFile()) {
-                modelSelect.setText(processor.saved_model.getFileNameWithoutExtension());
-                processor.loadConfig(processor.saved_model);
-            }
-            else {
-                modelSelect.setSelectedItemIndex(0, juce::NotificationType::dontSendNotification);
-                modelSelectChanged();
-            }
-        }
+        loadFromFolder();
+        repaint();
     });
-    
+   #endif
+}
+
+Array<File> SmartPedalAudioProcessorEditor::findModels() const
+{
+    auto files = processor.folder.findChildFiles(2, false, "*.json");
+    files.sort();
+    return files;
 }
 
 void SmartPedalAudioProcessorEditor::loadFromFolder()
 {
-
-    Array<File> files;
-    files = processor.folder.findChildFiles(2, false, "*.json");
-
     processor.jsonFiles.clear();
-    modelSelect.clear();
+    modelSelect.clear(juce::NotificationType::dontSendNotification);
 
-    if (files.size() > 0) {
-        for (auto file : files) {
-            modelSelect.addItem(file.getFileNameWithoutExtension(), processor.jsonFiles.size() + 1);
-            processor.jsonFiles.push_back(file);
-            processor.num_models += 1;
-        }
-        processor.loadConfig(processor.jsonFiles[processor.current_model_index]);
-        modelSelect.setText(processor.jsonFiles[processor.current_model_index].getFileNameWithoutExtension(), juce::NotificationType::dontSendNotification);
+    for (const auto& file : findModels()) {
+        processor.jsonFiles.push_back(file);
+        modelSelect.addItem(file.getFileNameWithoutExtension(), (int) processor.jsonFiles.size());
     }
+    processor.num_models = (int) processor.jsonFiles.size();
+
+    // The model of the session keeps playing, otherwise the one that was chosen last time
+    if (processor.model_json.isEmpty() && ! processor.jsonFiles.empty())
+        processor.loadConfig(processor.jsonFiles[(size_t) jlimit(0, processor.num_models - 1, processor.current_model_index)]);
+
+    for (int i = 0; i < processor.num_models; ++i)
+        if (processor.jsonFiles[(size_t) i] == processor.saved_model)
+            processor.current_model_index = i;
+
+    if (processor.model_json.isNotEmpty())
+        modelSelect.setText(processor.saved_model.getFileNameWithoutExtension(), juce::NotificationType::dontSendNotification);
 }
 
 
@@ -237,8 +245,10 @@ void SmartPedalAudioProcessorEditor::modelSelectChanged()
 {
     const int selectedFileIndex = modelSelect.getSelectedItemIndex();
     if (selectedFileIndex >= 0 && selectedFileIndex < processor.jsonFiles.size()) {
-        processor.loadConfig(processor.jsonFiles[selectedFileIndex]);
-        processor.current_model_index = selectedFileIndex;
+        if (processor.loadConfig(processor.jsonFiles[selectedFileIndex]))
+            processor.current_model_index = selectedFileIndex;
+        else // not a model for this plugin
+            modelSelect.setText(processor.saved_model.getFileNameWithoutExtension(), juce::NotificationType::dontSendNotification);
     }
     repaint();
 }

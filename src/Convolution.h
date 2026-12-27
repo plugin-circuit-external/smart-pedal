@@ -19,6 +19,7 @@ public:
     Convolution(size_t inputChannels, size_t outputChannels, int filterWidth, int dilation = 1);
     int getFilterOrder() const;
     void process(float* data, int numSamples);
+    void reset();
     void setParams(size_t inputChannels, size_t outputChannels, int filterWidth, int dilation);
     size_t getNumInputChannels() { return inputChannels; }
     size_t getNumOutputChannels() { return outputChannels; }

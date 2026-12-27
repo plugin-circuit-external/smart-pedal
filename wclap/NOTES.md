@@ -32,6 +32,8 @@ same name gets a number. Sessions of the original open, but their own models hav
 - The model plays before the editor has been open. Opening the editor keeps it; in the original it could load another one of the folder.
 - A parameter in a state that isn't a number gets its default.
 - `myLookAndFeel`, which draws the knobs, is written anew: it named another author and no licence.
+- Input samples that are no numbers become 0, and the rest is limited to +40 dBFS. In the original one such sample went through the network.
+  A reset clears the network.
 - With `SMARTPEDAL_HEADLESS` there is no editor: `module.wasm` plays, `ui.wasm` holds a second processor that is only edited and shown.
 
 Eigen's SSE code runs on WebAssembly's 128 bit SIMD through Emscripten's headers.

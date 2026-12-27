@@ -47,6 +47,13 @@ void WaveNet::prepareToPlay(int newSamplesPerBlock)
     convStack.prepareToPlay(samplesPerBlock);
 }
 
+void WaveNet::reset()
+{
+    inputLayer.reset();
+    convStack.reset();
+    outputLayer.reset();
+}
+
 void WaveNet::copyInputData(const float* const* inputData, int numSamples)
 {
     float *writePtr = convData.getWritePointer(0);

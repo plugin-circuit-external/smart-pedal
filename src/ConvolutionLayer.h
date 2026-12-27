@@ -25,6 +25,7 @@ public:
                      bool residual = false,
                      std::string activationName = "linear");
     void process(float* data, int numSamples);
+    void reset() { conv.reset(); out1x1.reset(); }
     void process(float* data, float* skipdata, int numSamples);
     void setParams(size_t newInputChannels, size_t newOutputChannels, int newFilterWidth,
                    int newDilation, bool newResidual, std::string newActivationName);

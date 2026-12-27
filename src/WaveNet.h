@@ -21,6 +21,7 @@ public:
     WaveNet(int inputChannels, int outputChannels, int convolutionChannels,
             int filterWidth, std::string activation, std::vector<int> dilations);
     void prepareToPlay (int newSamplesPerBlock);
+    void reset();
     void process(const float* const* inputData, float* const* outputData, int numSamples);
     void setWeight(std::vector<float> W, int layerIdx, std::string name);
     void setParams(int newInputChannels, int newOutputChannels, int newConvChannels,

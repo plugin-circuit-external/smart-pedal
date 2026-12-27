@@ -18,6 +18,14 @@ paths = ["src/WaveNet.cpp"]
 notice = ["LICENSE"]
 
 [[component]]
+name = "Eigen"
+license = "MPL-2.0"
+url = "https://gitlab.com/libeigen/eigen"
+revision = "bd393e15"
+paths = ["modules/eigen"]
+notice = ["modules/eigen/COPYING.README", "modules/eigen/COPYING.MPL2"]
+
+[[component]]
 name = "SmartPedal's pictures"
 kind = "artwork"
 license = "Apache-2.0"

@@ -64,6 +64,13 @@ void Convolution::setParams(size_t newInputChannels, size_t newOutputChannels,
     resetKernel();
 }
 
+void Convolution::reset()
+{
+    for (auto& x : memory)
+        x.setZero();
+    pos = 0;
+}
+
 int Convolution::getFilterOrder() const
 {
     return (filterWidth-1)*dilation + 1;

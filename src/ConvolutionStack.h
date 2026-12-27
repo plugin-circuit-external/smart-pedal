@@ -20,6 +20,7 @@ public:
                      std::string activation, bool residual = true);
     void process(float *data, float* skipData, int numSamples);
     void prepareToPlay(int newNumSamples);
+    void reset() { for (auto& layer : layers) layer.reset(); }
     size_t getNumLayers() { return dilations.size(); }
     void setWeight(std::vector<float> W, int layerIdx, std::string name);
     void setParams(int newNumChannels, int newFilterWidth, std::vector<int> newDilations,
